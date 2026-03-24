@@ -9,7 +9,14 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
+
+	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/matching"
+	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/models"
 )
+
+// Global channels
+var orderStream = make(chan models.Order, 1000)
+var tradeStream = make(chan models.TradeMessage, 1000)
 
 // --------------------
 // JSON Response Helper
@@ -33,6 +40,34 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{
 		"status": "ok",
 		"time":   time.Now().Format(time.RFC3339),
+	})
+}
+
+// handleOrder receives JSON from the user and pushes it into the Engine
+func handleOrder(w http.ResponseWriter, r *http.Request) {
+	var req models.Order
+	
+	// Parse the JSON body into our Order struct
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
+		return
+	}
+
+	// Validate basic fields
+	if req.ID == "" || req.Quantity <= 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Missing ID, Symbol, or Quantity"})
+		return
+	}
+
+	// Push the order into the channel to be processed by the Engine
+	orderStream <- req
+
+	writeJSON(w, http.StatusAccepted, map[string]interface{}{
+		"message":  "Order accepted into queue",
+		"order_id": req.ID,
+		"symbol":   req.Symbol,
+		"status":   "QUEUED",
+		"details":  req,
 	})
 }
 
@@ -80,12 +115,31 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 // Main
 // --------------------
 func main() {
+	log.Println("Initializing the Backend...")
+
+	// Initialize and Start the Matching Engine in the background
+	engine := matching.NewEngine(orderStream, tradeStream)
+	go engine.Start()
+
+	//Start a simple background worker to log trades as they happen
+	// (Later, this will be your WebSocket Broadcaster and Aggregator)
+	go func() {
+		for trade := range tradeStream {
+			log.Printf("[TRADE STREAM] [%s] Match ID: %s & %s | Qty: %d | Price: ₹%.2f", 
+				trade.Symbol, trade.MakerOrderID, trade.TakerOrderID, trade.Quantity, trade.Price)
+		}
+	}()
+
+	// HTTP Route
 	r := chi.NewRouter()
 
 	// Routes
 	r.Get("/ping", pingHandler)
 	r.Get("/health", healthHandler)
 	r.Get("/ws", wsHandler)
+
+	// post route to test manual orders
+	r.Post("/order", handleOrder)
 
 	server := &http.Server{
 		Addr:         ":8080",
@@ -96,5 +150,9 @@ func main() {
 	}
 
 	log.Println("Server running on http://localhost:8080")
-	log.Fatal(server.ListenAndServe())
+	log.Println("Try sending an order via Postman/frontend to http://localhost:8080/order")
+	
+	if err := server.ListenAndServe(); err != nil {
+		log.Fatal(err)
+	}
 }

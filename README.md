@@ -189,3 +189,42 @@ npm i
 npm run dev
 ```
 
+## Architecture & Current Status
+
+### Core Matching Engine
+
+The backend is currently powered by an **in-memory, concurrent matching engine built in Go**.
+
+- **Unidirectional Data Flow**  
+  The REST API handles incoming requests and passes them into a buffered Go channel (`orderStream`).
+
+- **Deterministic Execution**  
+  A dedicated background goroutine processes the order queue sequentially, ensuring strict **Price-Time priority** without race conditions.
+
+- **Background Logging**  
+  Executed trades are passed through a `tradeStream` channel to a background worker for asynchronous caching and logging.
+
+---
+
+## API Reference
+
+The primary entry points for interacting with the simulation are listed below:
+
+| Endpoint        | Method | Description |
+|----------------|--------|-------------|
+| `/health`      | GET    | Health check to verify the server is running |
+| `/order`       | POST   | Submit a new Limit or Market order |
+| `/ws`          | WS     | WebSocket endpoint for real-time market data |
+
+---
+
+### Example: `POST /order` Payload
+
+```json
+{
+  "symbol": "TECH",
+  "side": "buy",
+  "type": "limit",
+  "price": 150.50,
+  "quantity": 100
+}
