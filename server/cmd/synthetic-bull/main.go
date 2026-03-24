@@ -55,14 +55,20 @@ func handleOrder(w http.ResponseWriter, r *http.Request) {
 
 	// Validate basic fields
 	if req.ID == "" || req.Quantity <= 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Missing ID or Quantity"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Missing ID, Symbol, or Quantity"})
 		return
 	}
 
 	// Push the order into the channel to be processed by the Engine
 	orderStream <- req
 
-	writeJSON(w, http.StatusAccepted, map[string]string{"message": "Order accepted into queue"})
+	writeJSON(w, http.StatusAccepted, map[string]interface{}{
+		"message":  "Order accepted into queue",
+		"order_id": req.ID,
+		"symbol":   req.Symbol,
+		"status":   "QUEUED",
+		"details":  req,
+	})
 }
 
 // --------------------
@@ -119,12 +125,12 @@ func main() {
 	// (Later, this will be your WebSocket Broadcaster and Aggregator)
 	go func() {
 		for trade := range tradeStream {
-			log.Printf("[TRADE STREAM] -> Match ID: %s & %s | Qty: %d | Price: ₹%.2f", 
-				trade.MakerOrderID, trade.TakerOrderID, trade.Quantity, trade.Price)
+			log.Printf("[TRADE STREAM] [%s] Match ID: %s & %s | Qty: %d | Price: ₹%.2f", 
+				trade.Symbol, trade.MakerOrderID, trade.TakerOrderID, trade.Quantity, trade.Price)
 		}
 	}()
 
-	// HTTP Routes
+	// HTTP Route
 	r := chi.NewRouter()
 
 	// Routes
@@ -144,5 +150,9 @@ func main() {
 	}
 
 	log.Println("Server running on http://localhost:8080")
-	log.Fatal(server.ListenAndServe())
+	log.Println("Try sending an order via Postman/frontend to http://localhost:8080/order")
+	
+	if err := server.ListenAndServe(); err != nil {
+		log.Fatal(err)
+	}
 }
