@@ -4,9 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"syscall"
 	"time"
 
+	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/config"
 	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
 
@@ -115,6 +121,12 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 // Main
 // --------------------
 func main() {
+
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		log.Fatal("Failed to load configuration:", err)
+	}
+
 	log.Println("Initializing the Backend...")
 
 	// Initialize and Start the Matching Engine in the background
@@ -141,18 +153,35 @@ func main() {
 	// post route to test manual orders
 	r.Post("/order", handleOrder)
 
+	address := ":" + strconv.Itoa(cfg.Server.Port)
+
 	server := &http.Server{
-		Addr:         ":8080",
+		Addr:         address,
 		Handler:      r,
 		ReadTimeout:  5 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 
-	log.Println("Server running on http://localhost:8080")
-	log.Println("Try sending an order via Postman/frontend to http://localhost:8080/order")
-	
-	if err := server.ListenAndServe(); err != nil {
-		log.Fatal(err)
+	done := make(chan os.Signal, 1)
+	signal.Notify(done, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
+
+	go func() {
+		slog.Info("Server running on http://localhost" + address)
+		log.Fatal(server.ListenAndServe())
+	}()
+
+	<-done
+	slog.Info("Shutting down server...")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5 * time.Second)
+	defer cancel()
+
+	err = server.Shutdown(ctx)
+
+	if err != nil {
+		slog.Error("Server shutdown error:", slog.String("error", err.Error()))
 	}
+
+	slog.Info("Server stopped gracefully")
 }
