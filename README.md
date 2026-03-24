@@ -78,3 +78,114 @@ git push origin feat/your-feature-name
 #### 7. Merge PR
 
 After conflicts are resolved and checks pass, the PR can be reviewed and merged by a seniors.
+
+
+---
+
+## Backend Setup (Go Server)
+
+### Step 1: Navigate to Backend Directory
+
+```bash
+cd server
+```
+
+---
+
+### Step 2: Initialize Go Module
+
+Use a single shared module path for the entire team (same as GitHub repo):
+
+```bash
+go mod init github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator
+```
+
+---
+
+### Step 3: Install Dependencies
+
+Install all dependencies automatically:
+
+```bash
+go mod tidy
+```
+
+This reads imports from the codebase and installs everything (similar to `requirements.txt` in Python).
+
+---
+
+### Step 4: Run the Server
+
+```bash
+go run cmd/synthetic-bull/main.go
+```
+
+Server will start at:
+
+```
+http://localhost:8080
+```
+
+---
+
+### Step 5: Test Endpoints
+
+```bash
+curl http://localhost:8080/ping
+curl http://localhost:8080/health
+```
+
+---
+
+### Step 6: WebSocket Endpoint
+
+```
+ws://localhost:8080/ws
+```
+
+Use Postman or any WebSocket client to test real-time communication.
+
+---
+
+## Server Folder Structure (Overview)
+
+```text
+backend/
+├── cmd/
+│   └── synthetic-bull/
+│       └── main.go
+├── internal/
+│   ├── matching/
+│   ├── simulation/
+│   ├── transport/
+│   │   ├── http/
+│   │   └── websocket/
+│   ├── auth/
+│   ├── user/
+│   ├── store/
+│   └── models/
+```
+
+---
+# Client Setup Guide
+
+## Requirements
+ - Node Installed
+
+## Step 1
+From root directory, run the code below:
+
+```
+cd client
+```
+
+## Step 2
+```
+npm i
+```
+
+## Step 3
+```
+npm run dev
+```
+
