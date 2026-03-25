@@ -12,12 +12,15 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/api"
 	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/config"
+	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/database"
+	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/handlers"
 	"github.com/coder/websocket"
-	"github.com/go-chi/chi/v5"
 
 	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/matching"
 	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/models"
+	"github.com/GC-OpenSoft-2026/Algorithmic-Trading-Simulator/internal/utils/response"
 )
 
 // Global channels
@@ -25,50 +28,36 @@ var orderStream = make(chan models.Order, 1000)
 var tradeStream = make(chan models.TradeMessage, 1000)
 
 // --------------------
-// JSON Response Helper
-// --------------------
-func writeJSON(w http.ResponseWriter, status int, payload interface{}) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(payload)
-}
-
-// --------------------
 // Routes
 // --------------------
 func pingHandler(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
-		"message": "ping",
-	})
+	response.WriteJson(w, http.StatusOK, response.GeneralSuccess("pong", nil))
 }
 
 func healthHandler(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{
-		"status": "ok",
-		"time":   time.Now().Format(time.RFC3339),
-	})
+	response.WriteJson(w, http.StatusOK, response.GeneralSuccess("healthy", time.Now()))
 }
 
 // handleOrder receives JSON from the user and pushes it into the Engine
 func handleOrder(w http.ResponseWriter, r *http.Request) {
 	var req models.Order
-	
+
 	// Parse the JSON body into our Order struct
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Invalid JSON"})
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError("Invalid JSON", err))
 		return
 	}
 
 	// Validate basic fields
 	if req.ID == "" || req.Quantity <= 0 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Missing ID, Symbol, or Quantity"})
+		response.WriteJson(w, http.StatusBadRequest, response.GeneralError("Missing ID, Symbol, or Quantity", nil))
 		return
 	}
 
 	// Push the order into the channel to be processed by the Engine
 	orderStream <- req
 
-	writeJSON(w, http.StatusAccepted, map[string]interface{}{
+	response.WriteJson(w, http.StatusAccepted, map[string]interface{}{
 		"message":  "Order accepted into queue",
 		"order_id": req.ID,
 		"symbol":   req.Symbol,
@@ -127,6 +116,16 @@ func main() {
 		log.Fatal("Failed to load configuration:", err)
 	}
 
+	dbConnections, err := database.Init(cfg)
+
+	if err != nil {
+		log.Fatal("Failed to initialize databases:", err)
+	}
+
+	apphandlers := handlers.New(dbConnections)
+
+	r := api.SetupRouter(apphandlers)
+
 	log.Println("Initializing the Backend...")
 
 	// Initialize and Start the Matching Engine in the background
@@ -137,13 +136,10 @@ func main() {
 	// (Later, this will be your WebSocket Broadcaster and Aggregator)
 	go func() {
 		for trade := range tradeStream {
-			log.Printf("[TRADE STREAM] [%s] Match ID: %s & %s | Qty: %d | Price: ₹%.2f", 
+			log.Printf("[TRADE STREAM] [%s] Match ID: %s & %s | Qty: %d | Price: ₹%.2f",
 				trade.Symbol, trade.MakerOrderID, trade.TakerOrderID, trade.Quantity, trade.Price)
 		}
 	}()
-
-	// HTTP Route
-	r := chi.NewRouter()
 
 	// Routes
 	r.Get("/ping", pingHandler)
@@ -174,7 +170,7 @@ func main() {
 	<-done
 	slog.Info("Shutting down server...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5 * time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	err = server.Shutdown(ctx)
