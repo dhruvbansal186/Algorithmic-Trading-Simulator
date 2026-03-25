@@ -114,7 +114,23 @@ This reads imports from the codebase and installs everything (similar to `requir
 
 ---
 
-### Step 4: Run the Server
+### Step 4: Run Docker 
+
+Run the docker-compose file to run the databases
+
+```bash
+docker compose up
+```
+
+or if you want to free the terminal 
+
+```bash
+docker compose up -d
+```
+
+---
+
+### Step 5: Run the Server
 
 ```bash
 go run cmd/synthetic-bull/main.go
