@@ -5,6 +5,7 @@ go 1.26.1
 require (
 	github.com/coder/websocket v1.8.14
 	github.com/go-chi/chi/v5 v5.2.5
+	github.com/hashicorp/go-set v0.1.14
 	github.com/joho/godotenv v1.5.1
 	github.com/spf13/viper v1.21.0
 )

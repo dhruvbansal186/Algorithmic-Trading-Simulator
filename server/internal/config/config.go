@@ -46,11 +46,15 @@ type RedisConfig struct {
 
 // LoadConfig reads the YAML and merges it with the .env overrides
 func LoadConfig() (*AppConfig, error) {
+	viper.Reset()
+
 	// 1. Load the local .env file (if it exists)
-	_ = godotenv.Load()
+	_ = godotenv.Load(".env", "../.env", "../../.env")
 
 	// 2. Point Viper to the YAML file
 	viper.AddConfigPath("./config")
+	viper.AddConfigPath("../config")
+	viper.AddConfigPath("../../config")
 	viper.SetConfigName("development") // In production, you'd make this dynamic based on an env var like APP_ENV
 	viper.SetConfigType("yaml")
 
