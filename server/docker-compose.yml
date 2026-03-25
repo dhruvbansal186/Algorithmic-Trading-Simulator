@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 
 services:
   # 1. The Primary Database (Users, Rules, Settings)
@@ -44,6 +44,31 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+
+  # Go HTTP API (same entrypoint as README: go run cmd/synthetic-bull/main.go)
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ats_api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SERVER_PORT: "8080"
+      PRIMARY_DB_HOST: postgres-primary
+      PRIMARY_DB_PORT: "5432"
+      CANDLESTICK_DB_HOST: timescaledb
+      CANDLESTICK_DB_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      PRIMARY_DB_PASSWORD: ${PRIMARY_DB_PASSWORD}
+      CANDLESTICK_DB_PASSWORD: ${CANDLESTICK_DB_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    depends_on:
+      - postgres-primary
+      - timescaledb
+      - redis
 
 # Volumes ensure your data survives even if you delete the containers
 volumes:
