@@ -12,8 +12,8 @@ server:
 # Use this for: Users, Passwords, Alert Rules, Subscriptions
 primary_db:
   driver: "postgres"
-  host: "localhost"  # Because the Go app runs locally, pointing to the Docker exposed port
-  port: 5432
+  host: "127.0.0.1"  # Force IPv4 loopback to avoid localhost resolving to ::1
+  port: 5434
   user: "admin"
   name: "alerts_core_db"
   ssl_mode: "disable" # SSL is usually disabled for local Docker dev
@@ -23,8 +23,8 @@ primary_db:
 # Use this strictly for: 1m, 5m, 15m, 1h Candlestick data and tick streams
 candlestick_db:
   driver: "timescaledb" 
-  host: "localhost"
-  port: 5433         # Running on a different port in Docker to avoid clashing with the primary DB
+  host: "127.0.0.1"
+  port: 55433        # Dedicated high port to avoid local conflicts
   user: "admin"
   name: "market_data_db"
   ssl_mode: "disable"
@@ -33,6 +33,6 @@ candlestick_db:
 # Optional but highly recommended for a real-time system:
 # Use Redis for caching active prices or acting as a Pub/Sub message broker
 redis:
-  host: "localhost"
+  host: "127.0.0.1"
   port: 6379
   password: ""

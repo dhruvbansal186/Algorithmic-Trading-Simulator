@@ -1,12 +1,14 @@
 import { useEffect, useRef } from "react";
 
 // We now accept a direct function to call when data arrives
-export function useTradeWebSocket(symbol: string, onNewData: (data: any) => void) {
+export function useTradeWebSocket(symbol: string, onNewData: (data: any) => void, enabled: boolean = true) {
     // This keeps the function fresh without restarting the WebSocket
     const callbackRef = useRef(onNewData);
     useEffect(() => { callbackRef.current = onNewData; });
 
     useEffect(() => {
+        if (!enabled) return;
+
         const token = localStorage.getItem('access_token');
         if (!token) return;
 
@@ -22,11 +24,13 @@ export function useTradeWebSocket(symbol: string, onNewData: (data: any) => void
             try {
                 const payload = JSON.parse(event.data);
                 console.log("Chart WS Data Received:", payload);
-                
-                if (payload.data) {
-                    // Send just the inner object (open, high, low, close, bucket_time) to the chart
-                    callbackRef.current(payload.data); 
+
+                if (payload && typeof payload === 'object' && 'data' in payload) {
+                    callbackRef.current({ topic: payload.topic, data: payload.data });
+                    return;
                 }
+
+                callbackRef.current(payload);
                 
             } catch (err) {
                 console.error('Failed to parse chart WS message', err);
@@ -39,5 +43,5 @@ export function useTradeWebSocket(symbol: string, onNewData: (data: any) => void
                 console.log(`Chart WS Closed for ${symbol}`);
             }
         };
-    }, [symbol]); 
+    }, [symbol, enabled]); 
 }

@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { ChartPanel, OrderBook, Balances, OrderForm } from '../panels';
 import { Maximize2, X, ChevronDown } from 'lucide-react';
 import { DashboardContextType } from '../layouts/Layout'; // Adjust path if your Layout is elsewhere
+import { usePortfolio } from '../../hooks/usePortfolio';
 
 interface TradePageProps {
   darkMode: boolean;
@@ -11,6 +12,34 @@ interface TradePageProps {
 export function TradePage({ darkMode }: TradePageProps) {
   // 1. Grab all our dynamic data from the Layout context
   const { activeSymbol, setActiveSymbol, markets, positions } = useOutletContext<DashboardContextType>();
+
+  const { holdings, cashBalance } = usePortfolio();
+
+  const symbolMap: Record<string, string> = {
+    BANK: 'BTC/INR',
+    TECH: 'ETH/INR',
+    MEME: 'SOL/INR',
+  };
+
+  const wsPositions = holdings.map((h, idx) => {
+    const displaySymbol = symbolMap[h.asset] ?? h.asset;
+    const pnl = Number(h.unrealizedPnL || 0);
+    const roe = Number(h.pnLPercentage || 0);
+
+    return {
+      id: String(h.id ?? `${h.asset}-${idx}`),
+      symbol: displaySymbol,
+      side: 'Long' as const,
+      size: Number(h.quantity || 0).toFixed(3),
+      entryPrice: Number(h.avgPrice || 0).toFixed(2),
+      markPrice: Number(h.currentPrice || 0).toFixed(2),
+      pnl: `${pnl >= 0 ? '+' : ''}${pnl.toFixed(2)}`,
+      roe: `${roe >= 0 ? '+' : ''}${roe.toFixed(2)}%`,
+      isPositive: pnl >= 0,
+    };
+  });
+
+  const tablePositions = wsPositions.length > 0 ? wsPositions : positions;
 
   // 2. Find the currently active market so we can display its % change
   // Fallback to the first market just in case it's still loading
@@ -164,7 +193,7 @@ export function TradePage({ darkMode }: TradePageProps) {
               </div>
               <div className="flex-1 p-0 flex items-center justify-center relative bg-panel min-h-0">
                 {/* Pass the active symbol down to the ChartPanel */}
-                <ChartPanel darkMode={darkMode} timeframe={timeframe} />
+                <ChartPanel darkMode={darkMode} timeframe={timeframe} symbol={activeSymbol} />
               </div>
             </div>
           </div>
@@ -183,8 +212,8 @@ export function TradePage({ darkMode }: TradePageProps) {
               <div className="px-3 py-2 border-b border-main font-semibold text-sm flex items-center justify-between">
                 <span>Positions</span>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-muted font-normal">{positions.length} Open</span>
-                  {positions.length > 0 && (
+                  <span className="text-xs text-muted font-normal">{tablePositions.length} Open</span>
+                  {tablePositions.length > 0 && (
                     <button className="text-[10px] px-3 py-1.5 rounded-md bg-down text-white hover:brightness-110 transition-colors font-bold shadow-sm">
                       Close All
                     </button>
@@ -205,12 +234,12 @@ export function TradePage({ darkMode }: TradePageProps) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-main/50">
-                    {positions.length === 0 ? (
+                    {tablePositions.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="py-8 text-center text-muted">No open positions</td>
                       </tr>
                     ) : (
-                      positions.map((pos) => (
+                      tablePositions.map((pos) => (
                         <tr 
                           key={pos.id} 
                           className={`group transition-colors ${pos.symbol === activeSymbol ? 'bg-panel/80' : 'hover:bg-panel/50'}`}
@@ -278,7 +307,7 @@ export function TradePage({ darkMode }: TradePageProps) {
           <div className="flex-1 min-h-0 pt-[2px]">
             <div className="h-full glass-panel rounded-lg flex flex-col overflow-hidden">
               {/* Pass active symbol to Balances */}
-              <Balances />
+              <Balances holdings={holdings} cashBalance={cashBalance} />
             </div>
           </div>
         </div>

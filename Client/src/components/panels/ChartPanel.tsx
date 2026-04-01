@@ -1,15 +1,25 @@
 import { createChart, IChartApi, CrosshairMode, LineStyle } from 'lightweight-charts';
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Crosshair, Type, Minus, Settings, BarChart2, Grid } from 'lucide-react';
 import { useTradeWebSocket } from '../../hooks/useTrade'; // Verify this path!
+import { API_BASE_URL } from '../../config';
 
 interface ChartPanelProps {
   darkMode: boolean;
   timeframe?: string;
+  symbol: string;
 }
 
-export function ChartPanel({ darkMode, timeframe = '1s' }: ChartPanelProps) {
-  const symbol = 'BANK';
+export function ChartPanel({ darkMode, timeframe = '1s', symbol }: ChartPanelProps) {
+  const wsSymbol = useMemo(() => {
+    const symbolMap: Record<string, string> = {
+      'BTC/INR': 'BANK',
+      'ETH/INR': 'TECH',
+      'SOL/INR': 'MEME',
+    };
+
+    return symbolMap[symbol] ?? symbol;
+  }, [symbol]);
   
   const chartContainerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -22,6 +32,7 @@ export function ChartPanel({ darkMode, timeframe = '1s' }: ChartPanelProps) {
   const [showGrid, setShowGrid] = useState(true);
   const activeToolRef = useRef(activeTool);
   const markersRef = useRef<any[]>([]);
+  const [wsEnabled, setWsEnabled] = useState(false);
 
   useEffect(() => {
     activeToolRef.current = activeTool;
@@ -30,53 +41,148 @@ export function ChartPanel({ darkMode, timeframe = '1s' }: ChartPanelProps) {
   // ==========================================================
   // THE DIRECT WIRE: High-Frequency Data Catcher
   // ==========================================================
-  const handleLiveTick = useCallback((liveData: any) => {
-    
-    // 🚨 HERE IS YOUR CONSOLE LOG 🚨
-    console.log("📈 INCOMING WS DATA:", liveData);
+  const handleLiveTick = useCallback((wsMessage: any) => {
+    if (!seriesRef.current || !volumeSeriesRef.current || !wsMessage) return;
 
-    // If the chart isn't drawn yet, or data is empty, ignore the tick
-    if (!seriesRef.current || !liveData) return;
+    const normalizeCandle = (raw: any) => {
+      const timeValue = raw?.bucket_time ?? raw?.bucket ?? raw?.time;
+      if (!timeValue) return null;
 
-    try {
-      // FIX 1: Convert Go's ISO time string to a Unix Timestamp (Seconds)
-      // Example: "2026-03-31T16:35:22+05:30" becomes 1774955722
-      const timeInSeconds = Math.floor(new Date(liveData.bucket_time).getTime() / 1000);
-      
-      const isUp = liveData.close >= liveData.open;
+      const timeInSeconds = typeof timeValue === 'number'
+        ? Math.floor(timeValue)
+        : Math.floor(new Date(timeValue).getTime() / 1000);
 
-      // FIX 2: Push the perfectly formatted data to the chart
+      const open = Number(raw?.open);
+      const high = Number(raw?.high);
+      const low = Number(raw?.low);
+      const close = Number(raw?.close);
+      const volume = Number(raw?.volume ?? 0);
+
+      if (!Number.isFinite(timeInSeconds) || !Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+        return null;
+      }
+
+      return { timeInSeconds, open, high, low, close, volume };
+    };
+
+    const updateSingle = (raw: any) => {
+      const candle = normalizeCandle(raw);
+      if (!candle) return;
+
+      const isUp = candle.close >= candle.open;
+
       if (chartType === 'candlestick') {
         seriesRef.current.update({
-          time: timeInSeconds as any,
-          open: liveData.open,
-          high: liveData.high,
-          low: liveData.low,
-          close: liveData.close,
+          time: candle.timeInSeconds as any,
+          open: candle.open,
+          high: candle.high,
+          low: candle.low,
+          close: candle.close,
         });
       } else {
         seriesRef.current.update({
-          time: timeInSeconds as any,
-          value: liveData.close,
+          time: candle.timeInSeconds as any,
+          value: candle.close,
         });
       }
 
-      // Update the volume bars
-      if (volumeSeriesRef.current && liveData.volume !== undefined) {
-        volumeSeriesRef.current.update({
-          time: timeInSeconds as any,
-          value: liveData.volume,
-          color: isUp ? 'rgba(34, 197, 94, 0.4)' : 'rgba(239, 68, 68, 0.4)'
-        });
+      volumeSeriesRef.current.update({
+        time: candle.timeInSeconds as any,
+        value: candle.volume,
+        color: isUp ? 'rgba(34, 197, 94, 0.4)' : 'rgba(239, 68, 68, 0.4)',
+      });
+    };
+
+    try {
+      const topic = wsMessage?.topic as string | undefined;
+      const payload = wsMessage?.data ?? wsMessage;
+
+      // Historical is loaded via REST before websocket starts.
+      if (topic?.endsWith(':historical')) {
+        return;
       }
-      
+
+      if (Array.isArray(payload)) {
+        payload.forEach(updateSingle);
+        return;
+      }
+
+      updateSingle(payload);
     } catch (error) {
-       console.error("Live chart update failed:", error);
+      console.error('Live chart update failed:', error);
     }
   }, [chartType]);
   
-  // Connect the websocket
-  useTradeWebSocket(symbol, handleLiveTick);
+  // Connect websocket only after historical candles are loaded.
+  useTradeWebSocket(wsSymbol, handleLiveTick, wsEnabled);
+
+  useEffect(() => {
+    if (!seriesRef.current || !volumeSeriesRef.current) return;
+
+    const loadHistorical = async () => {
+      setWsEnabled(false);
+
+      try {
+        const tf = timeframe === '5s' ? '5s' : '1s';
+        const res = await fetch(`${API_BASE_URL}/candles/${wsSymbol}/${tf}`);
+        const body = await res.json();
+        const historicalData = Array.isArray(body?.data) ? body.data : [];
+
+        const formattedData = historicalData
+          .map((candle: any) => {
+            const rawTime = candle?.bucket_time ?? candle?.bucket ?? candle?.timestamp ?? candle?.time;
+            const t = typeof rawTime === 'number'
+              ? Math.floor(rawTime / (rawTime > 9999999999 ? 1000 : 1))
+              : Math.floor(new Date(rawTime).getTime() / 1000);
+
+            const open = Number(candle?.open);
+            const high = Number(candle?.high);
+            const low = Number(candle?.low);
+            const close = Number(candle?.close);
+            const volume = Number(candle?.volume ?? 0);
+
+            if (!Number.isFinite(t) || !Number.isFinite(open) || !Number.isFinite(high) || !Number.isFinite(low) || !Number.isFinite(close)) {
+              return null;
+            }
+
+            return { time: t, open, high, low, close, volume };
+          })
+          .filter((c: any) => c !== null)
+          .sort((a: any, b: any) => a.time - b.time);
+
+        if (chartType === 'candlestick') {
+          seriesRef.current.setData(formattedData.map((c: any) => ({
+            time: c.time as any,
+            open: c.open,
+            high: c.high,
+            low: c.low,
+            close: c.close,
+          })));
+        } else {
+          seriesRef.current.setData(formattedData.map((c: any) => ({
+            time: c.time as any,
+            value: c.close,
+          })));
+        }
+
+        volumeSeriesRef.current.setData(formattedData.map((c: any) => ({
+          time: c.time as any,
+          value: c.volume,
+          color: c.close >= c.open ? 'rgba(34, 197, 94, 0.4)' : 'rgba(239, 68, 68, 0.4)',
+        })));
+
+        console.log('Historical candles loaded:', formattedData.length);
+      } catch (error) {
+        console.error('Failed to load historical candles:', error);
+        seriesRef.current.setData([]);
+        volumeSeriesRef.current.setData([]);
+      } finally {
+        setWsEnabled(true);
+      }
+    };
+
+    loadHistorical();
+  }, [wsSymbol, timeframe, chartType]);
 
   // ==========================================================
   // Create Chart (Runs ONCE on load)

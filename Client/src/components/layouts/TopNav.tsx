@@ -5,6 +5,7 @@ import {
 import { useState, useRef, useEffect } from 'react';
 import { useLocation } from 'react-router-dom'; // <-- NEW: Import useLocation
 import { MarketPair } from '../../data/mockData'; 
+import { API_BASE_URL } from '../../config';
 
 interface TopNavProps {
   darkMode: boolean;
@@ -25,9 +26,18 @@ export function TopNav({
   onSymbolChange,
   markets 
 }: TopNavProps) {
+  type LiveStats = {
+    price: string;
+    change: string;
+    high: string;
+    low: string;
+    isPositive: boolean;
+  };
+
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
   
   const pickerRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -55,6 +65,57 @@ export function TopNav({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    const uiToBackendSymbol: Record<string, string> = {
+      'BTC/INR': 'BANK',
+      'ETH/INR': 'TECH',
+      'SOL/INR': 'MEME',
+    };
+
+    const backendSymbol = uiToBackendSymbol[activeSymbol] ?? activeSymbol;
+
+    const formatINR = (n: number) =>
+      `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const loadMarketStats = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/marketdata/${backendSymbol}`);
+        if (!res.ok) {
+          setLiveStats(null);
+          return;
+        }
+
+        const body = await res.json();
+        const data = body?.data;
+        if (!data) {
+          setLiveStats(null);
+          return;
+        }
+
+        const price = Number(data.price ?? 0);
+        const change24h = Number(data.change_24h ?? 0);
+        const sparkline: number[] = Array.isArray(data.sparkline)
+          ? data.sparkline.map((v: any) => Number(v)).filter((v: number) => Number.isFinite(v))
+          : [];
+
+        const high = sparkline.length ? Math.max(...sparkline) : price;
+        const low = sparkline.length ? Math.min(...sparkline) : price;
+
+        setLiveStats({
+          price: formatINR(price),
+          change: `${change24h >= 0 ? '+' : ''}${change24h.toFixed(2)}%`,
+          high: formatINR(high),
+          low: formatINR(low),
+          isPositive: change24h >= 0,
+        });
+      } catch {
+        setLiveStats(null);
+      }
+    };
+
+    loadMarketStats();
+  }, [activeSymbol]);
 
   // --- NEW: Helper to render the correct title/icon for non-trade pages ---
   const getPageContext = () => {
@@ -151,23 +212,23 @@ export function TopNav({
 
             {/* Dynamic header stats (Trade Page Only) */}
             <div className="flex items-center gap-8 border-l border-main pl-8 ml-2">
-              {currentPair && (
+              {(liveStats || currentPair) && (
                 <>
                   <div className="flex items-baseline gap-2">
-                    <span className={`font-bold text-base tracking-tight font-mono ${currentPair.isPositive ? 'text-up' : 'text-down'}`}>
-                      {currentPair.price}
+                    <span className={`font-bold text-base tracking-tight font-mono ${(liveStats?.isPositive ?? currentPair?.isPositive) ? 'text-up' : 'text-down'}`}>
+                      {liveStats?.price ?? currentPair?.price}
                     </span>
-                    <span className={`text-xs font-semibold ${currentPair.isPositive ? 'text-up' : 'text-down'}`}>
-                      {currentPair.change}
+                    <span className={`text-xs font-semibold ${(liveStats?.isPositive ?? currentPair?.isPositive) ? 'text-up' : 'text-down'}`}>
+                      {liveStats?.change ?? currentPair?.change}
                     </span>
                   </div>
                   <div className="hidden lg:flex items-baseline gap-2">
                     <span className="text-xs text-muted uppercase tracking-wider font-bold">High</span>
-                    <span className="text-sm font-mono font-bold text-muted">{currentPair.high}</span>
+                    <span className="text-sm font-mono font-bold text-muted">{liveStats?.high ?? currentPair?.high}</span>
                   </div>
                   <div className="hidden lg:flex items-baseline gap-2">
                     <span className="text-xs text-muted uppercase tracking-wider font-bold">Low</span>
-                    <span className="text-sm font-mono font-bold text-muted">{currentPair.low}</span>
+                    <span className="text-sm font-mono font-bold text-muted">{liveStats?.low ?? currentPair?.low}</span>
                   </div>
                 </>
               )}

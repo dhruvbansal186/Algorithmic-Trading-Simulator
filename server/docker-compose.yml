@@ -12,7 +12,7 @@ services:
       # This pulls the password directly from your local .env file!
       POSTGRES_PASSWORD: ${PRIMARY_DB_PASSWORD}
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
       - postgres_primary_data:/var/lib/postgresql/data
 
@@ -29,7 +29,7 @@ services:
     ports:
       # Notice this maps your computer's port 5433 to the container's 5432.
       # This prevents it from clashing with the primary Postgres DB above!
-      - "5433:5432"
+      - "55433:5432"
     volumes:
       - timescaledb_data:/var/lib/postgresql/data
 

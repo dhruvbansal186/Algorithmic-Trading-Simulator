@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -69,6 +70,22 @@ func LoadConfig() (*AppConfig, error) {
 	var cfg AppConfig
 	if err := viper.Unmarshal(&cfg); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal configuration: %w", err)
+	}
+
+	if v := os.Getenv("PRIMARY_DB_PASSWORD"); v != "" {
+		cfg.PrimaryDB.Password = v
+	}
+	if v := os.Getenv("CANDLESTICK_DB_PASSWORD"); v != "" {
+		cfg.CandlestickDB.Password = v
+	}
+	if v := os.Getenv("REDIS_PASSWORD"); v != "" {
+		cfg.Redis.Password = v
+	}
+	if v := os.Getenv("SERVER_JWT_SECRET"); v != "" {
+		cfg.Server.JWTSecret = v
+	}
+	if v := os.Getenv("SERVER_JWT_REFRESH_SECRET"); v != "" {
+		cfg.Server.JWTRefreshSecret = v
 	}
 
 	return &cfg, nil
