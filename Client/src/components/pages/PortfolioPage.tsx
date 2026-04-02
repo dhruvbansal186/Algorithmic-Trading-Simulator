@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { TrendingUp, TrendingDown, Activity, Target, AlertTriangle, ChevronDown } from 'lucide-react';
 import { usePortfolio } from '../../hooks/usePortfolio';
 import { AnimatedValue } from '../shared/AnimatedValue';
-import { MiniSparkline } from '../shared/MiniSparkline';
 
 export function PortfolioPage() {
   const {
@@ -150,85 +149,125 @@ export function PortfolioPage() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto no-scrollbar">
-          <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 bg-panel z-10">
-              <tr className="text-muted border-b border-main/50 text-xs uppercase tracking-wider bg-panel/80 backdrop-blur-sm">
-                <th className="pb-3 pt-4 px-5 font-medium">Asset</th>
-                <th className="pb-3 pt-4 px-4 font-medium text-right">Quantity</th>
-                <th className="pb-3 pt-4 px-4 font-medium text-right hidden md:table-cell">Avg Price</th>
-                <th className="pb-3 pt-4 px-4 font-medium text-right hidden lg:table-cell">Current</th>
-                <th className="pb-3 pt-4 px-4 font-medium text-right hidden sm:table-cell">7D Trend</th>
-                <th className="pb-3 pt-4 px-4 font-medium text-right">Value</th>
-                <th className="pb-3 pt-4 px-4 font-medium text-right">P&L</th>
-                <th className="pb-3 pt-4 px-4 font-medium text-right hidden xl:table-cell">Weight</th>
-                <th className="pb-3 pt-4 px-5 font-medium"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-main/50">
-              {sortedHoldings.map((holding) => {
-                const isExpanded = expandedRow === holding.id;
-                const isPositive = holding.unrealizedPnL >= 0;
-                const is24hPositive = holding.change24hPercent >= 0;
+          <div className="flex-1 overflow-auto no-scrollbar">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 bg-panel z-10">
+                <tr className="text-muted border-b border-subtle text-[10px] uppercase tracking-wider">
+                  <th className="pb-2 pt-2 px-3 font-medium">Asset</th>
+                  <th className="pb-2 pt-2 px-2 font-medium text-right">Qty</th>
+                  <th className="pb-2 pt-2 px-2 font-medium text-right hidden md:table-cell">Avg</th>
+                  <th className="pb-2 pt-2 px-2 font-medium text-right hidden lg:table-cell">Current</th>
+                  <th className="pb-2 pt-2 px-2 font-medium text-right">Value</th>
+                  <th className="pb-2 pt-2 px-2 font-medium text-right">P&L</th>
+                  <th className="pb-2 pt-2 px-2 font-medium text-right hidden xl:table-cell">Wt</th>
+                  {/* --- CHANGED: Heading updated to Trade History --- */}
+                  <th className="pb-2 pt-2 px-3 font-medium text-right">Trade History</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-subtle">
+                {sortedHoldings.map((holding) => {
+                  const isExpanded = expandedRow === holding.id;
+                  const isPositive = holding.unrealizedPnL >= 0;
+                  const is24hPositive = holding.change24hPercent >= 0;
 
-                return (
-                  <tr
-                    key={holding.id}
-                    className="group hover:bg-main/30 transition-colors cursor-pointer"
-                    onClick={() => setExpandedRow(isExpanded ? null : holding.id)}
-                  >
-                    <td className="py-4 px-5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shadow-sm" style={{ backgroundColor: holding.color }}>
-                          {holding.asset.slice(0, 2)}
-                        </div>
-                        <div>
-                          <div className="font-bold text-main text-sm">{holding.asset}</div>
-                          <div className="text-[10px] text-muted font-medium">{holding.name}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 px-4 font-mono text-right text-main font-semibold text-base">{holding.quantity.toFixed(4)}</td>
-                    <td className="py-4 px-4 font-mono text-muted text-right hidden md:table-cell text-sm">
-                      ${holding.avgPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="py-4 px-4 font-mono text-right hidden lg:table-cell">
-                      <div className="text-base font-semibold text-main">
-                        <AnimatedValue value={holding.currentPrice} prefix="$" decimals={2} size="sm" />
-                      </div>
-                      <div className={`text-xs font-bold ${is24hPositive ? 'text-up' : 'text-down'}`}>
-                        {is24hPositive ? '+' : ''}{holding.change24hPercent.toFixed(2)}%
-                      </div>
-                    </td>
-                    <td className="py-4 px-4 text-right hidden sm:table-cell">
-                      <MiniSparkline data={holding.sparklineData} />
-                    </td>
-                    <td className="py-4 px-4 font-mono text-right font-bold text-main text-base">
-                      ${holding.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                    </td>
-                    <td className={`py-4 px-4 font-mono text-right font-bold text-sm ${isPositive ? 'text-up' : 'text-down'}`}>
-                      {isPositive ? '+' : ''}${Math.abs(holding.unrealizedPnL).toLocaleString(undefined, { maximumFractionDigits: 2 })}
-                      <div className="text-[10px] opacity-70">({isPositive ? '+' : ''}{holding.pnLPercentage.toFixed(2)}%)</div>
-                    </td>
-                    <td className="py-4 px-4 text-right hidden xl:table-cell">
-                      <div className="flex items-center justify-end gap-3">
-                        <div className="w-16 h-2 bg-main/30 rounded-full overflow-hidden shadow-inner">
-                          <div className="h-full rounded-full" style={{ backgroundColor: holding.color, width: `${Math.min(holding.portfolioWeight, 100)}%` }} />
-                        </div>
-                        <span className="font-mono text-xs font-bold text-muted w-8 text-right">{holding.portfolioWeight.toFixed(0)}%</span>
-                      </div>
-                    </td>
-                    <td className="py-4 px-5 text-right flex items-center justify-end h-full">
-                      <div className={`p-1.5 rounded-full bg-main/50 transition-transform ${isExpanded ? 'rotate-180 text-white' : 'text-muted'}`}>
-                        <ChevronDown size={14} />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                  return (
+                    // --- CHANGED: Wrapped in React.Fragment to allow the expansion row ---
+                    <React.Fragment key={holding.id}>
+                      <tr
+                        className="group hover:bg-main/30 transition-colors cursor-pointer"
+                        onClick={() => setExpandedRow(isExpanded ? null : holding.id)}
+                      >
+                        <td className="py-2 px-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-white" style={{ backgroundColor: holding.color }}>
+                              {holding.asset.slice(0, 2)}
+                            </div>
+                            <div>
+                              <div className="font-bold text-main text-sm">{holding.asset}</div>
+                              <div className="text-[10px] text-muted">{holding.name}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-2 px-2 font-mono text-right text-main font-semibold text-sm">{holding.quantity.toFixed(4)}</td>
+                        <td className="py-2 px-2 font-mono text-muted text-right hidden md:table-cell text-sm">
+                          ${holding.avgPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="py-2 px-2 font-mono text-right hidden lg:table-cell">
+                          <div className="font-semibold text-main text-sm">
+                            <AnimatedValue value={holding.currentPrice} prefix="$" decimals={2} size="sm" />
+                          </div>
+                          <div className={`text-[10px] font-bold ${is24hPositive ? 'text-up' : 'text-down'}`}>
+                            {is24hPositive ? '+' : ''}{holding.change24hPercent.toFixed(2)}%
+                          </div>
+                        </td>
+                        <td className="py-2 px-2 font-mono text-right font-bold text-main text-sm">
+                          ${holding.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                        </td>
+                        <td className={`py-2 px-2 font-mono text-right font-bold text-sm ${isPositive ? 'text-up' : 'text-down'}`}>
+                          {isPositive ? '+' : ''}${Math.abs(holding.unrealizedPnL).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                          <div className="text-[10px] opacity-70">({isPositive ? '+' : ''}{holding.pnLPercentage.toFixed(1)}%)</div>
+                        </td>
+                        <td className="py-2 px-2 text-right hidden xl:table-cell">
+                          <div className="flex items-center justify-end gap-1">
+                            <div className="w-10 h-1 bg-main/30 rounded-full overflow-hidden">
+                              <div className="h-full rounded-full" style={{ backgroundColor: holding.color, width: `${Math.min(holding.portfolioWeight, 100)}%` }} />
+                            </div>
+                            <span className="font-mono text-[10px] font-bold text-muted w-5 text-right">{holding.portfolioWeight.toFixed(0)}%</span>
+                          </div>
+                        </td>
+                        <td className="py-2 px-3 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <span className="text-[10px] text-muted font-bold tracking-wider group-hover:text-main transition-colors">HISTORY</span>
+                            <div className={`p-1 rounded-full bg-main/50 transition-transform inline-flex ${isExpanded ? 'rotate-180 text-white' : 'text-muted'}`}>
+                              <ChevronDown size={12} />
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+
+                      {/* --- NEW: Expanded Dropdown Row showing Buy Prices --- */}
+                      {isExpanded && (
+                        <tr className="bg-main/5">
+                          {/* colSpan=8 spans the entire width of the table */}
+                          <td colSpan={8} className="p-0 border-b border-subtle">
+                            <div className="px-4 py-3 animate-in fade-in slide-in-from-top-2 duration-200">
+                              <div className="text-[10px] text-muted uppercase tracking-widest font-bold mb-2 flex items-center gap-2">
+                                <div className="w-1 h-1 rounded-full bg-main"></div>
+                                Trade History for {holding.asset}
+                              </div>
+                              
+                              <div className="bg-panel rounded-md border border-main/50 overflow-hidden">
+                                <div className="grid grid-cols-4 gap-4 px-3 py-1.5 bg-main/10 text-[10px] uppercase text-muted font-bold tracking-wider border-b border-main/50">
+                                  <div>Date</div>
+                                  <div className="text-right">Type</div>
+                                  <div className="text-right">Amount</div>
+                                  <div className="text-right">Price</div>
+                                </div>
+                                
+                                {/* Mocking trade history (buys and sells) based on the current holding's data */}
+                                {[
+                                  { date: '2024-02-14', type: 'Market Buy', side: 'buy', qty: holding.quantity * 0.4, price: holding.avgPrice * 0.96 },
+                                  { date: '2024-03-02', type: 'Limit Buy', side: 'buy', qty: holding.quantity * 0.6, price: holding.avgPrice * 1.026 },
+                                  { date: '2024-03-15', type: 'Limit Sell', side: 'sell', qty: holding.quantity * 0.2, price: holding.avgPrice * 1.15 },
+                                ].map((lot, idx) => (
+                                  <div key={idx} className="grid grid-cols-4 gap-4 px-3 py-2 text-xs font-mono border-b border-main/20 last:border-0 hover:bg-main/20 transition-colors">
+                                    <div className="text-main">{lot.date}</div>
+                                    <div className={`text-right ${lot.side === 'sell' ? 'text-down' : 'text-up'}`}>{lot.type}</div>
+                                    <div className="text-right text-main">{lot.side === 'sell' ? '-' : '+'}{lot.qty.toFixed(4)} {holding.asset}</div>
+                                    <div className="text-right text-main">${lot.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
       </div>
     </div>
   );

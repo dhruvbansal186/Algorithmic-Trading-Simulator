@@ -195,7 +195,6 @@ export function ChartPanel({ darkMode, timeframe = '1m' }: ChartPanelProps) {
     window.addEventListener('resize', handleResize);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
       chart.remove();
     };
   }, [darkMode, chartType, timeframe, showGrid]);
