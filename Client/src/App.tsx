@@ -5,8 +5,11 @@ import { MarketsPage } from './components/pages/MarketsPage';
 import { PortfolioPage } from './components/pages/PortfolioPage';
 import { AnalyticsPage } from './components/pages/AnalyticsPage';
 import { HistoryPage } from './components/pages/HistoryPage';
+import { SettingsPage } from './components/pages/SettingsPage';
+import { ContactPage } from './components/pages/ContactPage';
 
-export type PageId = 'trade' | 'markets' | 'analytics' | 'portfolio' | 'history';
+
+export type PageId = 'trade' | 'markets' | 'analytics' | 'portfolio' | 'history' | 'settings' | 'contact';
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(true);
@@ -27,6 +30,8 @@ export default function App() {
       case 'analytics': return <AnalyticsPage />;
       case 'portfolio': return <PortfolioPage />;
       case 'history': return <HistoryPage />;
+      case 'settings': return <SettingsPage />;
+      case 'contact': return <ContactPage />;
       default: return <TradePage darkMode={darkMode} />;
     }
   };
@@ -37,6 +42,7 @@ export default function App() {
       toggleDarkMode={() => setDarkMode(!darkMode)}
       activePage={activePage}
       setActivePage={setActivePage}
+      
     >
       {renderPage()}
     </Layout>

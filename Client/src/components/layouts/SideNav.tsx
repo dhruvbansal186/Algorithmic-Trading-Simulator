@@ -1,6 +1,7 @@
 import { LineChart, BarChart2, PieChart, History, Settings, Activity, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import type { PageId } from '../../App';
+import { Mail } from "lucide-react";
 
 interface SideNavProps {
   activePage: PageId;
@@ -16,6 +17,7 @@ export function SideNav({ activePage, setActivePage }: SideNavProps) {
     { icon: <LineChart size={20} />, label: 'Analytics', page: 'analytics' },
     { icon: <PieChart size={20} />, label: 'Portfolio', page: 'portfolio' },
     { icon: <History size={20} />, label: 'History', page: 'history' },
+    { icon: <Mail size={20} />, label: 'Contact Us', page: 'contact' },
   ];
 
   return (
@@ -54,11 +56,13 @@ export function SideNav({ activePage, setActivePage }: SideNavProps) {
       </nav>
 
       <div className={`mt-auto w-full ${expanded ? 'px-3' : 'px-2'}`}>
-        <button className={`h-10 flex items-center rounded-xl transition-all duration-300 group
+        <button 
+          onClick={() => setActivePage('settings' as PageId)}
+          className={`h-10 flex items-center rounded-xl transition-all duration-300 group relative
               ${expanded ? 'px-3 justify-start gap-3 w-full' : 'w-10 justify-center mx-auto'}
-              text-muted hover:text-main hover:bg-panel hover:rotate-6
+              ${activePage === 'settings' ? 'bg-panel border border-white/20 text-main shadow-sm' : 'text-muted hover:bg-panel hover:text-main border border-transparent'}
         `}>
-          <div className="shrink-0 transition-transform group-hover:rotate-45 duration-300"><Settings size={20} /></div>
+          <div className={`shrink-0 transition-transform duration-300 ${activePage === 'settings' ? 'rotate-45' : 'group-hover:rotate-45'}`}><Settings size={20} /></div>
           {expanded && <span className="font-medium text-sm whitespace-nowrap overflow-hidden">Settings</span>}
         </button>
       </div>

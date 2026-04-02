@@ -8,9 +8,17 @@ interface TopNavProps {
 
 export function TopNav({ darkMode, toggleDarkMode }: TopNavProps) {
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [selectedPair, setSelectedPair] = useState('BTC/USD');
   const [searchQuery, setSearchQuery] = useState('');
   const pickerRef = useRef<HTMLDivElement>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+
+  const [notifications, setNotifications] = useState([
+    { id: 1, title: 'Order Executed', message: 'Bought 0.452 BTC at $64,230.50', time: '2m ago', unread: true, type: 'success' },
+    { id: 2, title: 'Price Alert', message: 'ETH has crossed above $3,400', time: '15m ago', unread: true, type: 'alert' },
+    { id: 3, title: 'Bot Stopped', message: 'Market Maker bot reached daily loss limit.', time: '1h ago', unread: false, type: 'error' },
+  ]);
 
   const pairs = [
     { symbol: 'BTC/USD', name: 'Bitcoin', price: '$64,230.50', change: '+2.45%', icon: '₿', iconColor: 'bg-up' },
@@ -29,6 +37,9 @@ export function TopNav({ darkMode, toggleDarkMode }: TopNavProps) {
     const handleClickOutside = (event: MouseEvent) => {
       if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
         setIsPickerOpen(false);
+      }
+      if (notificationsRef.current && !notificationsRef.current.contains(event.target as Node)) {
+        setIsNotificationsOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -124,9 +135,54 @@ export function TopNav({ darkMode, toggleDarkMode }: TopNavProps) {
       </div>
 
       <div className="flex items-center gap-3">
-        <button className="p-2 rounded-full hover:bg-panel transition-colors text-muted hover:text-main">
-          <Bell size={18} />
-        </button>
+        <div className="relative" ref={notificationsRef}>
+          <button
+            onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+            className="relative p-2 rounded-full hover:bg-panel transition-colors text-muted hover:text-main"
+            title="Notifications"
+          >
+            <Bell size={18} />
+            {notifications.some(n => n.unread) && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-up border border-panel" />
+            )}
+          </button>
+          
+          {isNotificationsOpen && (
+            <div className="absolute top-full right-0 mt-2 w-80 bg-main border border-main rounded-lg shadow-black/40 shadow-lg z-[100] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+              <div className="p-3 border-b border-main flex items-center justify-between bg-panel">
+                <span className="font-bold text-sm text-main">Notifications</span>
+                {notifications.some(n => n.unread) && (
+                  <button
+                    onClick={() => setNotifications(notifications.map(n => ({ ...n, unread: false })))}
+                    className="text-[10px] text-muted hover:text-main font-bold uppercase transition-colors"
+                  >
+                    Mark all read
+                  </button>
+                )}
+              </div>
+              <div className="max-h-[300px] overflow-y-auto no-scrollbar">
+                {notifications.length > 0 ? notifications.map(notif => (
+                  <div
+                    key={notif.id}
+                    className={`p-3 border-b border-main/30 hover:bg-panel/50 transition-colors cursor-pointer ${notif.unread ? 'bg-main/50' : 'bg-transparent'}`}
+                    onClick={() => setNotifications(notifications.map(n => n.id === notif.id ? { ...n, unread: false } : n))}
+                  >
+                    <div className="flex items-start justify-between gap-2 mb-1">
+                      <span className={`text-xs font-bold ${notif.type === 'success' ? 'text-up' : notif.type === 'error' ? 'text-down' : 'text-main'}`}>
+                        {notif.title}
+                      </span>
+                      <span className="text-[10px] text-muted whitespace-nowrap">{notif.time}</span>
+                    </div>
+                    <p className="text-xs text-muted leading-snug">{notif.message}</p>
+                  </div>
+                )) : (
+                  <div className="p-4 text-center text-xs text-muted">No notifications</div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         <button
           onClick={toggleDarkMode}
           className="p-2 rounded-full hover:bg-panel transition-colors text-muted hover:text-main"

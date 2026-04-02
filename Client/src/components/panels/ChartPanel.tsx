@@ -60,7 +60,7 @@ export function ChartPanel({ darkMode, timeframe = '1m' }: ChartPanelProps) {
           width: 1,
           color: darkMode ? 'rgba(255, 255, 255, 0.5)' : 'rgba(0, 0, 0, 0.3)',
           style: LineStyle.Dotted,
-          labelBackgroundColor: darkMode ? '#1E1E1E' : '#e0e0e0',
+          labelBackgroundColor: darkMode ? '#1E1E1E' : '#ec0707',
         },
         horzLine: {
           width: 1,
@@ -203,35 +203,35 @@ export function ChartPanel({ darkMode, timeframe = '1m' }: ChartPanelProps) {
   return (
     <div className="flex w-full h-full bg-panel font-sans">
       {/* Vertical Chart Toolbar */}
-      <div className="w-12 shrink-0 border-r border-main flex flex-col items-center py-2 gap-3 bg-panel transition-colors">
+      <div className="w-10 shrink-0 border-r border-main/50 flex flex-col items-center py-2 gap-2 bg-panel transition-colors">
         <button 
           onClick={() => setActiveTool('cursor')}
-          className={`p-2 rounded-md transition-all border ${activeTool === 'cursor' ? 'bg-main text-main border-white/20' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`}
+          className={`p-1.5 rounded transition-all border ${activeTool === 'cursor' ? 'bg-main/80 text-main border-main' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`}
           title="Cursor"
         >
-          <Crosshair size={18} />
+          <Crosshair size={16} />
         </button>
         <button 
           onClick={() => setActiveTool('text')}
-          className={`p-2 rounded-md transition-all border ${activeTool === 'text' ? 'bg-main text-main border-white/20' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`}
+          className={`p-1.5 rounded transition-all border ${activeTool === 'text' ? 'bg-main/80 text-main border-main' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`}
           title="Add Text Marker"
         >
-          <Type size={18} />
+          <Type size={16} />
         </button>
         <button 
           onClick={() => setActiveTool('priceLine')}
-          className={`p-2 rounded-md transition-all border ${activeTool === 'priceLine' ? 'bg-main text-main border-white/20' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`}
+          className={`p-1.5 rounded transition-all border ${activeTool === 'priceLine' ? 'bg-main/80 text-main border-main' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`}
           title="Horizontal Price Line"
         >
-          <Minus size={18} />
+          <Minus size={16} />
         </button>
         
         <button 
           onClick={() => setShowGrid(!showGrid)}
-          className={`p-2 rounded-md transition-all border ${showGrid ? 'bg-main text-main border-white/20' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`}
+          className={`p-1.5 rounded transition-all border ${showGrid ? 'bg-main/80 text-main border-main' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`}
           title="Toggle Grid"
         >
-          <Grid size={18} />
+          <Grid size={16} />
         </button>
         
         <div className="w-6 border-t border-main/50 my-1" />
@@ -240,12 +240,12 @@ export function ChartPanel({ darkMode, timeframe = '1m' }: ChartPanelProps) {
           {/* Chart Type Toggle */}
           <button 
             onClick={() => setChartType(t => t === 'candlestick' ? 'line' : 'candlestick')}
-            className={`p-2 rounded-md transition-all border ${chartType === 'line' ? 'bg-main text-main border-white/20' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`} title="Toggle Chart Type (Candles/Line)"
+            className={`p-1.5 rounded transition-all border ${chartType === 'line' ? 'bg-main/80 text-main border-main' : 'text-muted hover:text-main hover:bg-main/50 border-transparent'}`} title="Toggle Chart Type (Candles/Line)"
           >
-            <BarChart2 size={18} />
+            <BarChart2 size={16} />
           </button>
-          <button className="p-2 rounded-md transition-all border text-muted hover:text-main hover:bg-main/50 border-transparent" title="Settings">
-            <Settings size={18} />
+          <button className="p-1.5 rounded transition-all border text-muted hover:text-main hover:bg-main/50 border-transparent" title="Settings">
+            <Settings size={16} />
           </button>
         </div>
       </div>
