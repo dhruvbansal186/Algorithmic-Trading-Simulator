@@ -78,3 +78,4 @@ git push origin feat/your-feature-name
 #### 7. Merge PR
 
 After conflicts are resolved and checks pass, the PR can be reviewed and merged by a seniors.
+
